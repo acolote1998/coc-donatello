@@ -299,7 +299,7 @@ namespace Donatello
                 btnScan.Text = "Scan completo";
                 MessageBox.Show(
                     this,
-                    "Scan finalizado correctamente: se completaron los 5 flows de tropas y spells.",
+                    "Flow finalizado correctamente",
                     "Donatello",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
