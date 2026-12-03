@@ -4,11 +4,8 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-
-
 namespace Donatello
 {
-
     public partial class Donatello : Form
     {
         // WINDOWS API DEPENDENCIES
@@ -78,718 +75,236 @@ namespace Donatello
 
         private void button1_Click(object sender, EventArgs e)
         {
-           
-
-
         }
 
         private void label1_Click(object sender, EventArgs e)
         {
+        }
 
+        private static Color CapturePixel(Graphics screenCapture, Bitmap pixel, Point location)
+        {
+            screenCapture.CopyFromScreen(location, Point.Empty, new Size(1, 1));
+            return pixel.GetPixel(0, 0);
+        }
+
+        private static bool IsDonationModalColor(ColorHelpers colorHelper, Color color)
+        {
+            return colorHelper.isToleratedElixirDropModalColor("red", color.R)
+                && colorHelper.isToleratedElixirDropModalColor("green", color.G)
+                && colorHelper.isToleratedElixirDropModalColor("blue", color.B);
+        }
+
+        private void UpdateColorLabels(Color color)
+        {
+            lblR.Text = color.R.ToString();
+            lblG.Text = color.G.ToString();
+            lblB.Text = color.B.ToString();
+        }
+
+        private bool TryFindNearbyModalReference(
+            ref Point modalReferencePixel,
+            ColorHelpers colorHelper,
+            Graphics screenCapture,
+            Bitmap pixel)
+        {
+            Rectangle referenceScreenBounds = Screen.FromPoint(modalReferencePixel).Bounds;
+
+            for (int distance = 1; distance <= 15; distance++)
+            {
+                for (int direction = -1; direction <= 1; direction += 2)
+                {
+                    int candidateY = modalReferencePixel.Y + distance * direction;
+                    Point candidatePixel = new Point(modalReferencePixel.X, candidateY);
+                    if (!referenceScreenBounds.Contains(candidatePixel))
+                    {
+                        continue;
+                    }
+
+                    Color candidateColor = CapturePixel(screenCapture, pixel, candidatePixel);
+                    UpdateColorLabels(candidateColor);
+
+                    if (IsDonationModalColor(colorHelper, candidateColor))
+                    {
+                        modalReferencePixel = candidatePixel;
+                        Cursor.Position = candidatePixel;
+                        btnDonationModalElixirDrop.BackColor = candidateColor;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private bool DonateSlots(
+            Point[] troopSlots,
+            int attemptsPerSlot,
+            ref Point modalReferencePixel,
+            ColorHelpers colorHelper,
+            Graphics screenCapture,
+            Bitmap pixel)
+        {
+            foreach (Point troopSlot in troopSlots)
+            {
+                for (int attempt = 0; attempt < attemptsPerSlot; attempt++)
+                {
+                    Cursor.Position = troopSlot;
+                    Thread.Sleep(200);
+                    Click();
+
+                    Cursor.Position = modalReferencePixel;
+                    Color currentModalPixelColor = CapturePixel(screenCapture, pixel, modalReferencePixel);
+                    UpdateColorLabels(currentModalPixelColor);
+
+                    if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
+                    {
+                        // Allow one frame for the game UI to finish repainting after the click.
+                        Thread.Sleep(100);
+                        currentModalPixelColor = CapturePixel(screenCapture, pixel, modalReferencePixel);
+                        UpdateColorLabels(currentModalPixelColor);
+
+                        if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
+                        {
+                            if (!TryFindNearbyModalReference(
+                                ref modalReferencePixel,
+                                colorHelper,
+                                screenCapture,
+                                pixel))
+                            {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return true;
         }
 
         private void btnScan_Click(object sender, EventArgs e)
         {
             ColorHelpers colorHelper = new ColorHelpers();
+            using Bitmap pixel = new Bitmap(1, 1);
+            using Graphics screenCapture = Graphics.FromImage(pixel);
+            Point? modalReferencePixel = null;
+
             for (int y = 74; y < 487; y++)
             {
-                Point greenDonationButtonPixel = new Point(218, y);
-                Cursor.Position = greenDonationButtonPixel;
-                Bitmap pixel = new Bitmap(1, 1);
-                using (Graphics g = Graphics.FromImage(pixel))
-                {
-                    g.CopyFromScreen(greenDonationButtonPixel, Point.Empty, new Size(1, 1));
-                }
-                Color color = pixel.GetPixel(0, 0);
+                Point donationButtonPixel = new Point(218, y);
+                Cursor.Position = donationButtonPixel;
+                Color currentPixelColor = CapturePixel(screenCapture, pixel, donationButtonPixel);
+                UpdateColorLabels(currentPixelColor);
 
-
-                if (colorHelper.isToleratedGreenDonationColorValue("red", color.R) && colorHelper.isToleratedGreenDonationColorValue("green", color.G) && colorHelper.isToleratedGreenDonationColorValue("blue", color.B))
+                if (colorHelper.isToleratedGreenDonationColorValue("red", currentPixelColor.R)
+                    && colorHelper.isToleratedGreenDonationColorValue("green", currentPixelColor.G)
+                    && colorHelper.isToleratedGreenDonationColorValue("blue", currentPixelColor.B))
                 {
                     btnDonationGreenBox.Text = "Found";
-                    btnDonationGreenBox.BackColor = color;
-                    Cursor.Position = new Point(218, y);
+                    btnDonationGreenBox.BackColor = currentPixelColor;
+                    Cursor.Position = donationButtonPixel;
                     Click();
                     break;
                 }
-
-
-                lblR.Text = color.R.ToString();
-                lblG.Text = color.G.ToString();
-                lblB.Text = color.B.ToString();
             }
 
-            bool modalFound = false;
             for (int y = 35; y < 505; y++)
             {
+                Point potentialModalReferencePixel = new Point(512, y);
+                Cursor.Position = potentialModalReferencePixel;
+                Color currentPixelColor = CapturePixel(screenCapture, pixel, potentialModalReferencePixel);
+                UpdateColorLabels(currentPixelColor);
 
-                    Point donationModalElixirDropPixel = new Point(512, y);
-                    Cursor.Position = donationModalElixirDropPixel;
-                    Bitmap pixel = new Bitmap(1, 1);
-                    using (Graphics g = Graphics.FromImage(pixel))
+                if (!IsDonationModalColor(colorHelper, currentPixelColor))
+                {
+                    continue;
+                }
+
+                modalReferencePixel = potentialModalReferencePixel;
+                btnDonationModalElixirDrop.Text = "Found";
+                btnDonationModalElixirDrop.BackColor = currentPixelColor;
+                break;
+            }
+
+            if (modalReferencePixel is not Point referencePixel)
+            {
+                MessageBox.Show(
+                    this,
+                    "Scan detenido: no se detectó el Donation Modal.",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            int troopRowY = referencePixel.Y + 80;
+            Point activeModalReferencePixel = referencePixel;
+            Point[] troopSlots = new Point[14];
+            for (int slotIndex = 0; slotIndex < troopSlots.Length; slotIndex++)
+            {
+                int column = slotIndex % 7;
+                int row = slotIndex / 7;
+                troopSlots[slotIndex] = new Point(321 + column * 53, troopRowY + row * 64);
+            }
+
+            int spellRowY = referencePixel.Y + 236;
+            Point[] spellSlots = new Point[7];
+            for (int slotIndex = 0; slotIndex < spellSlots.Length; slotIndex++)
+            {
+                spellSlots[slotIndex] = new Point(321 + slotIndex * 51, spellRowY);
+            }
+
+            bool isDonationModalOpen = true;
+            for (int flow = 0; flow < 5 && isDonationModalOpen; flow++)
+            {
+                for (int page = 0; page < 5 && isDonationModalOpen; page++)
+                {
+                    isDonationModalOpen = DonateSlots(
+                        troopSlots,
+                        2,
+                        ref activeModalReferencePixel,
+                        colorHelper,
+                        screenCapture,
+                        pixel);
+
+                    if (isDonationModalOpen && page < 4)
                     {
-                        g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                    }
-                    Color color = pixel.GetPixel(0, 0);
-
-
-                    if (colorHelper.isToleratedElixirDropModalColor("red", color.R) && colorHelper.isToleratedElixirDropModalColor("green", color.G) && colorHelper.isToleratedElixirDropModalColor("blue", color.B))
-                    {
-                        btnDonationModalElixirDrop.Text = "Found";
-                    btnDonationModalElixirDrop.BackColor = color;
-                        modalFound = true;
-                    }
-                    if (modalFound)
-                    {
-                        int firstTroopY = Cursor.Position.Y + 80;
-                        int firstTroopX = 321;
-
-                        int secondTroopX = firstTroopX + 53;
-                        int secondTroopY = firstTroopY;
-
-                        int thirdTroopX = secondTroopX + 53;
-                        int thirdTroopY = firstTroopY;
-
-                        int fourthTroopX = thirdTroopX + 53;
-                        int fourthTroopY = firstTroopY;
-
-                        int fifthTroopX = fourthTroopX + 53;
-                        int fifthTroopY = firstTroopY;
-
-                        int sixthTroopX = fifthTroopX + 53;
-                        int sixthTroopY = firstTroopY;
-
-                        int seventhTroopX = sixthTroopX + 53;
-                        int seventhTroopY = firstTroopY;
-
-                        int eighthTroopX = firstTroopX;
-                        int eighthTroopY = firstTroopY + 64;
-
-                        int ninthTroopX = eighthTroopX + 53;
-                        int ninthTroopY = eighthTroopY;
-
-                        int tenthTroopX = ninthTroopX + 53;
-                        int tenthTroopY = eighthTroopY;
-
-                        int eleventhTroopX = tenthTroopX + 53;
-                        int eleventhTroopY = eighthTroopY;
-
-                        int twelfthTroopX = eleventhTroopX + 53;
-                        int twelfthTroopY = eighthTroopY;
-
-                        int thirteenthTroopX = twelfthTroopX + 53;
-                        int thirteenthTroopY = eighthTroopY;
-
-                        int fourteenthTroopX = thirteenthTroopX + 53;
-                        int fourteenthTroopY = eighthTroopY;
-
-                    for (int j = 0; j < 5; j++)
-                    {
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(firstTroopX, firstTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-
-                                Cursor.Position = new Point(secondTroopX, secondTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-
-
-                                Cursor.Position = new Point(thirdTroopX, thirdTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(fourthTroopX, fourthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(fifthTroopX, fifthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(sixthTroopX, sixthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(seventhTroopX, seventhTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(eighthTroopX, eighthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(ninthTroopX, ninthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(tenthTroopX, tenthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(eleventhTroopX, eleventhTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(twelfthTroopX, twelfthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(thirteenthTroopX, thirteenthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-                        for (int i = 0; i < 15; i++)
-                        {
-                            while (modalFound)
-                            {
-
-                                Cursor.Position = new Point(fourteenthTroopX, fourteenthTroopY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-
-                        }
-
-                        //Esto scrollea una pagina de tropas entera
+                        // Arrastrar a la izquierda desplaza la lista hacia la siguiente página.
+                        Cursor.Position = troopSlots[^1];
                         Drag(365, "left");
                         Thread.Sleep(200);
-                    }
-
-
-                        int firstSpellY = y + 236;
-                        int firstSpellX = 321;
-
-                        int secondSpellX = firstSpellX + 51;
-                        int secondSpellY = firstSpellY;
-
-                        int thirdSpellX = secondSpellX + 51;
-                        int thirdSpellY = firstSpellY;
-
-                        int fourthSpellX = thirdSpellX + 51;
-                        int fourthSpellY = firstSpellY;
-
-                        int fifthSpellX = fourthSpellX + 51;
-                        int fifthSpellY = firstSpellY;
-
-                        int sixthSpellX = fifthSpellX + 51;
-                        int sixthSpellY = firstSpellY;
-
-                        int seventhSpellX = sixthSpellX + 51;
-                        int seventhSpellY = firstSpellY;
-
-                    for (int j = 0; j < 3; j++)
-                    {
-                        
-                    
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while(modalFound)
-                            { 
-                                Cursor.Position = new Point(firstSpellX, firstSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(secondSpellX, secondSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(thirdSpellX, thirdSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(fourthSpellX, fourthSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(fifthSpellX, fifthSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(sixthSpellX, sixthSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-                        for (int i = 0; i < 5; i++)
-                        {
-                            while (modalFound)
-                            {
-                                Cursor.Position = new Point(seventhSpellX, seventhSpellY);
-                                Thread.Sleep(200);
-                                Click();
-
-                                Cursor.Position = donationModalElixirDropPixel;
-                                Bitmap temporaryPixel = new Bitmap(1, 1);
-                                using (Graphics g = Graphics.FromImage(temporaryPixel))
-                                {
-                                    g.CopyFromScreen(donationModalElixirDropPixel, Point.Empty, new Size(1, 1));
-                                }
-                                Color potentialElixirPixelColor = temporaryPixel.GetPixel(0, 0);
-
-
-                                if (!colorHelper.isToleratedElixirDropModalColor("red", potentialElixirPixelColor.R) || !colorHelper.isToleratedElixirDropModalColor("green", potentialElixirPixelColor.G) || !colorHelper.isToleratedElixirDropModalColor("blue", potentialElixirPixelColor.B))
-                                {
-                                    modalFound = false;
-                                    break;
-                                }
-                            }
-                        }
-
-                        //Esto scrollea una pagina de tropas entera
-                        Drag(365, "left");
-                        Thread.Sleep(200);
-                    }
-
-                    if (!modalFound)
-                    {
-                        btnScan.Text = "'Fully Donated'";
-                        break;
                     }
                 }
 
-                    lblR.Text = color.R.ToString();
-                    lblG.Text = color.G.ToString();
-                    lblB.Text = color.B.ToString();
+                for (int page = 0; page < 3 && isDonationModalOpen; page++)
+                {
+                    isDonationModalOpen = DonateSlots(
+                        spellSlots,
+                        1,
+                        ref activeModalReferencePixel,
+                        colorHelper,
+                        screenCapture,
+                        pixel);
 
-
+                    if (isDonationModalOpen && page < 2)
+                    {
+                        Cursor.Position = spellSlots[^1];
+                        Drag(365, "left");
+                        Thread.Sleep(200);
+                    }
+                }
             }
 
+            if (!isDonationModalOpen)
+            {
+                btnScan.Text = "Scan completo";
+                MessageBox.Show(
+                    this,
+                    "Scan finalizado correctamente: se completaron los 5 flows de tropas y spells.",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
         }
     }
 }
