@@ -33,9 +33,8 @@
             lblG = new Label();
             lblB = new Label();
             lblDonationGreenBox = new Label();
-            btnTroopBlueBg = new Button();
-            lblTroopBlueBg = new Label();
             btnScan = new Button();
+            btnDonationModalElixirDrop = new Button();
             SuspendLayout();
             // 
             // btnDonationGreenBox
@@ -84,23 +83,6 @@
             lblDonationGreenBox.TabIndex = 5;
             lblDonationGreenBox.Text = "Donation Green Box";
             // 
-            // btnTroopBlueBg
-            // 
-            btnTroopBlueBg.Location = new Point(200, 136);
-            btnTroopBlueBg.Name = "btnTroopBlueBg";
-            btnTroopBlueBg.Size = new Size(75, 23);
-            btnTroopBlueBg.TabIndex = 6;
-            btnTroopBlueBg.UseVisualStyleBackColor = true;
-            // 
-            // lblTroopBlueBg
-            // 
-            lblTroopBlueBg.AutoSize = true;
-            lblTroopBlueBg.Location = new Point(199, 118);
-            lblTroopBlueBg.Name = "lblTroopBlueBg";
-            lblTroopBlueBg.Size = new Size(82, 15);
-            lblTroopBlueBg.TabIndex = 7;
-            lblTroopBlueBg.Text = "Troop Blue BG";
-            // 
             // btnScan
             // 
             btnScan.Location = new Point(27, 80);
@@ -111,15 +93,22 @@
             btnScan.UseVisualStyleBackColor = true;
             btnScan.Click += btnScan_Click;
             // 
+            // btnDonationModalElixirDrop
+            // 
+            btnDonationModalElixirDrop.Location = new Point(199, 152);
+            btnDonationModalElixirDrop.Name = "btnDonationModalElixirDrop";
+            btnDonationModalElixirDrop.Size = new Size(75, 23);
+            btnDonationModalElixirDrop.TabIndex = 9;
+            btnDonationModalElixirDrop.UseVisualStyleBackColor = true;
+            // 
             // Donatello
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ControlDark;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnDonationModalElixirDrop);
             Controls.Add(btnScan);
-            Controls.Add(lblTroopBlueBg);
-            Controls.Add(btnTroopBlueBg);
             Controls.Add(lblDonationGreenBox);
             Controls.Add(lblB);
             Controls.Add(lblG);
@@ -137,8 +126,9 @@
         private Label lblG;
         private Label lblB;
         private Label lblDonationGreenBox;
-        private Button btnTroopBlueBg;
-        private Label lblTroopBlueBg;
+        private Button btnTopModalGrayBg;
+        private Label lblDonationModalElixirDrop;
         private Button btnScan;
+        private Button btnDonationModalElixirDrop;
     }
 }

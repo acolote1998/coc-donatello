@@ -17,14 +17,25 @@ namespace Donatello
             return false;
         }
 
-        public bool isToleratedBlueTroopBgColorValue(string channel, int currentValue)
+        public bool isToleratedGrayTopDonationModalColor(string channel, int currentValue)
         {
             if (channel == "red")
-                return (currentValue >= 47 && currentValue <= 77);
+                return (currentValue >= 119 && currentValue <= 149);
             if (channel == "green")
-                return (currentValue >= 107 && currentValue <= 137);
+                return (currentValue >= 106 && currentValue <= 136);
             if (channel == "blue")
-                return (currentValue >= 171 && currentValue <= 201);
+                return (currentValue >= 100 && currentValue <= 130);
+            return false;
+        }
+
+        public bool isToleratedElixirDropModalColor(string channel, int currentValue)
+        {
+            if (channel == "red")
+                return (currentValue >= 196 && currentValue <= 226);
+            if (channel == "green")
+                return (currentValue >= 71&& currentValue <= 101);
+            if (channel == "blue")
+                return (currentValue >= 184 && currentValue <= 214);
             return false;
         }
     }
