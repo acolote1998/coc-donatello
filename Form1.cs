@@ -1,227 +1,507 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
-using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace Donatello
 {
     public partial class Donatello : Form
     {
-        // WINDOWS API DEPENDENCIES
-        [DllImport("user32.dll")]
-        static extern void mouse_event(
-            uint dwFlags,
-            uint dx,
-            uint dy,
-            uint dwData,
-            UIntPtr dwExtraInfo
-        );
+        private const uint LeftDown = 0x02;
+        private const uint LeftUp = 0x04;
+        private const uint InputKeyboard = 1;
+        private const uint KeyEventKeyUp = 0x0002;
+        private const uint KeyEventUnicode = 0x0004;
+        private const ushort VirtualKeyLeftWindows = 0x5B;
+        private const ushort VirtualKeyLeft = 0x25;
+        private const ushort VirtualKeyUp = 0x26;
+        private const ushort VirtualKeyEscape = 0x1B;
+        private const ushort VirtualKeyEnter = 0x0D;
+        private const int ShowWindowRestore = 9;
 
-        const uint LEFTDOWN = 0x02;
-        const uint LEFTUP = 0x04;
+        private static readonly Point DiscordScanPosition = new(1388, 955);
+        private static readonly Color DiscordStartColor = Color.FromArgb(116, 171, 86);
+        private static readonly Color DiscordStopColor = Color.FromArgb(221, 46, 68);
+        private static readonly Color ClashOfClansColor = Color.FromArgb(202, 183, 145);
+        private static readonly Color ClanChatColor = Color.FromArgb(202, 183, 145);
+        private static readonly Color ClanChatOpenColor = Color.FromArgb(79, 151, 192);
+        private static readonly Color DonationModalOpenBackgroundColor = Color.FromArgb(153, 138, 120);
 
-        // CLICK FUNCTION
-        void Click()
+        private readonly CancellationTokenSource _automationCancellation = new();
+        private readonly HashSet<ushort> _pressedKeys = new();
+        private Task? _automationTask;
+        private DateTime? _cycleDeadline;
+        private bool _leftMouseButtonHeld;
+        private bool _isClosing;
+        private bool _allowClose;
+
+        private enum DiscordSignal
         {
-            mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
-            mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            None,
+            Start,
+            Stop
         }
 
-        // DRAG FUNCTION
-        void Drag(int pixels, string direction)
+        private enum DonationPassResult
         {
-            int startX = Cursor.Position.X;
-            int startY = Cursor.Position.Y;
+            Completed,
+            ModalNotFound,
+            CycleDeadlineReached
+        }
 
-            int endX = startX;
-            int endY = startY;
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
-            switch (direction.ToLower())
-            {
-                case "up": endY -= pixels; break;
-                case "down": endY += pixels; break;
-                case "left": endX -= pixels; break;
-                case "right": endX += pixels; break;
-                default: return;
-            }
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint inputCount, Input[] inputs, int inputSize);
 
-            int steps = 60;
-            int totalDuration = 600;
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr windowHandle, int command);
 
-            mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr windowHandle);
 
-            for (int i = 1; i <= steps; i++)
-            {
-                int currentX = startX + (endX - startX) * i / steps;
-                int currentY = startY + (endY - startY) * i / steps;
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
 
-                Cursor.Position = new Point(currentX, currentY);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Input
+        {
+            public uint Type;
+            public InputUnion Union;
+        }
 
-                Thread.Sleep(totalDuration / steps);
-            }
+        [StructLayout(LayoutKind.Explicit)]
+        private struct InputUnion
+        {
+            [FieldOffset(0)]
+            public MouseInput Mouse;
 
-            // Pequeña pausa al llegar al destino
-            Thread.Sleep(150);
+            [FieldOffset(0)]
+            public KeyboardInput Keyboard;
 
-            mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            [FieldOffset(0)]
+            public HardwareInput Hardware;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MouseInput
+        {
+            public int X;
+            public int Y;
+            public uint MouseData;
+            public uint Flags;
+            public uint Time;
+            public UIntPtr ExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KeyboardInput
+        {
+            public ushort VirtualKey;
+            public ushort ScanCode;
+            public uint Flags;
+            public uint Time;
+            public UIntPtr ExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HardwareInput
+        {
+            public uint Message;
+            public ushort ParameterLow;
+            public ushort ParameterHigh;
         }
 
         public Donatello()
         {
             InitializeComponent();
-            this.TransparencyKey = Color.Magenta;
+            TransparencyKey = Color.Magenta;
+            Shown += Donatello_Shown;
+            FormClosing += Donatello_FormClosing;
+            SetModeLabel("Discord scanning");
         }
 
-        private void button1_Click(object sender, EventArgs e)
+        private async void Donatello_Shown(object? sender, EventArgs e)
         {
-        }
+            _automationTask = RunAutomationAsync(_automationCancellation.Token);
 
-        private void label1_Click(object sender, EventArgs e)
-        {
-        }
-
-        private static Color CapturePixel(Graphics screenCapture, Bitmap pixel, Point location)
-        {
-            screenCapture.CopyFromScreen(location, Point.Empty, new Size(1, 1));
-            return pixel.GetPixel(0, 0);
-        }
-
-        private static bool IsDonationModalColor(ColorHelpers colorHelper, Color color)
-        {
-            return colorHelper.isToleratedElixirDropModalColor("red", color.R)
-                && colorHelper.isToleratedElixirDropModalColor("green", color.G)
-                && colorHelper.isToleratedElixirDropModalColor("blue", color.B);
-        }
-
-        private void UpdateColorLabels(Color color)
-        {
-            lblR.Text = color.R.ToString();
-            lblG.Text = color.G.ToString();
-            lblB.Text = color.B.ToString();
-        }
-
-        private bool TryFindNearbyModalReference(
-            ref Point modalReferencePixel,
-            ColorHelpers colorHelper,
-            Graphics screenCapture,
-            Bitmap pixel)
-        {
-            Rectangle referenceScreenBounds = Screen.FromPoint(modalReferencePixel).Bounds;
-
-            for (int distance = 1; distance <= 15; distance++)
+            try
             {
-                for (int direction = -1; direction <= 1; direction += 2)
+                await _automationTask;
+            }
+            catch (OperationCanceledException) when (_automationCancellation.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(
+                    this,
+                    $"La automatización se detuvo: {exception.Message}",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
+        private async void Donatello_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (_allowClose)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            if (_isClosing)
+            {
+                return;
+            }
+
+            _isClosing = true;
+            _automationCancellation.Cancel();
+            ReleaseInput();
+
+            if (_automationTask is not null)
+            {
+                try
                 {
-                    int candidateY = modalReferencePixel.Y + distance * direction;
-                    Point candidatePixel = new Point(modalReferencePixel.X, candidateY);
-                    if (!referenceScreenBounds.Contains(candidatePixel))
-                    {
-                        continue;
-                    }
-
-                    Color candidateColor = CapturePixel(screenCapture, pixel, candidatePixel);
-                    UpdateColorLabels(candidateColor);
-
-                    if (IsDonationModalColor(colorHelper, candidateColor))
-                    {
-                        modalReferencePixel = candidatePixel;
-                        Cursor.Position = candidatePixel;
-                        btnDonationModalElixirDrop.BackColor = candidateColor;
-                        return true;
-                    }
+                    await _automationTask;
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception)
+                {
                 }
             }
 
-            return false;
+            _automationCancellation.Dispose();
+            _allowClose = true;
+            Close();
         }
 
-        private bool DonateSlots(
-            Point[] troopSlots,
-            int attemptsPerSlot,
-            ref Point modalReferencePixel,
-            ColorHelpers colorHelper,
-            Graphics screenCapture,
-            Bitmap pixel)
+        private async Task RunAutomationAsync(CancellationToken cancellationToken)
         {
-            foreach (Point troopSlot in troopSlots)
+            using Bitmap pixel = new(1, 1);
+            using Graphics screenCapture = Graphics.FromImage(pixel);
+            ColorHelpers colorHelper = new();
+
+            SetModeLabel("Discord scanning");
+            while (true)
             {
-                for (int attempt = 0; attempt < attemptsPerSlot; attempt++)
+                cancellationToken.ThrowIfCancellationRequested();
+                DiscordSignal signal = await ScanDiscordPassAsync(
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken);
+
+                if (signal != DiscordSignal.Start)
                 {
-                    Cursor.Position = troopSlot;
-                    Thread.Sleep(200);
-                    Click();
-
-                    Cursor.Position = modalReferencePixel;
-                    Color currentModalPixelColor = CapturePixel(screenCapture, pixel, modalReferencePixel);
-                    UpdateColorLabels(currentModalPixelColor);
-
-                    if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
-                    {
-                        // Allow one frame for the game UI to finish repainting after the click.
-                        Thread.Sleep(100);
-                        currentModalPixelColor = CapturePixel(screenCapture, pixel, modalReferencePixel);
-                        UpdateColorLabels(currentModalPixelColor);
-
-                        if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
-                        {
-                            if (!TryFindNearbyModalReference(
-                                ref modalReferencePixel,
-                                colorHelper,
-                                screenCapture,
-                                pixel))
-                            {
-                                return false;
-                            }
-                        }
-                    }
+                    continue;
                 }
+
+                _cycleDeadline = DateTime.Now.AddMinutes(15);
+                await RunDonationCycleAsync(
+                    _cycleDeadline.Value,
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken);
+
+                _cycleDeadline = null;
+                SetModeLabel("Discord scanning");
+                UpdateCountdownLabel();
+            }
+        }
+
+        private async Task RunDonationCycleAsync(
+            DateTime deadline,
+            Graphics screenCapture,
+            Bitmap pixel,
+            ColorHelpers colorHelper,
+            CancellationToken cancellationToken)
+        {
+            SetModeLabel("Donation mode");
+            UpdateCountdownLabel();
+
+            if (!await PrepareDonationCycleAsync(deadline, screenCapture, pixel, colorHelper, cancellationToken))
+            {
+                return;
+            }
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (DateTime.Now >= deadline)
+                {
+                    await FinalizeDonationCycleAsync(cancellationToken);
+                    return;
+                }
+
+                DonationPassResult passResult = await RunDonationPassAsync(
+                    deadline,
+                    colorHelper,
+                    screenCapture,
+                    pixel,
+                    cancellationToken);
+
+                if (passResult == DonationPassResult.ModalNotFound)
+                {
+                    await FocusDiscordAsync(cancellationToken);
+                    return;
+                }
+
+                if (passResult == DonationPassResult.CycleDeadlineReached)
+                {
+                    SetModeLabel("Donation mode");
+                    await FinalizeDonationCycleAsync(cancellationToken);
+                    return;
+                }
+
+                SetModeLabel("Discord scanning");
+                DiscordSignal signal = DiscordSignal.None;
+                while (DateTime.Now < deadline && signal == DiscordSignal.None)
+                {
+                    signal = await ScanDiscordPassAsync(
+                        screenCapture,
+                        pixel,
+                        colorHelper,
+                        cancellationToken);
+                }
+
+                if (DateTime.Now >= deadline || signal == DiscordSignal.Stop)
+                {
+                    SetModeLabel("Donation mode");
+                    await FinalizeDonationCycleAsync(cancellationToken);
+                    return;
+                }
+
+                if (signal == DiscordSignal.Start)
+                {
+                    SetModeLabel("Donation mode");
+                    continue;
+                }
+            }
+        }
+
+        private async Task<DiscordSignal> ScanDiscordPassAsync(
+            Graphics screenCapture,
+            Bitmap pixel,
+            ColorHelpers colorHelper,
+            CancellationToken cancellationToken)
+        {
+            for (int y = DiscordScanPosition.Y; y >= 70; y--)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Point position = new(DiscordScanPosition.X, y);
+                Cursor.Position = position;
+                Color currentColor = CapturePixel(screenCapture, pixel, position);
+
+                if (colorHelper.IsWithinTolerance(currentColor, DiscordStartColor, 15))
+                {
+                    return DiscordSignal.Start;
+                }
+
+                if (colorHelper.IsWithinTolerance(currentColor, DiscordStopColor, 15))
+                {
+                    return DiscordSignal.Stop;
+                }
+
+                UpdateCountdownLabel();
+                await Task.Delay(1, cancellationToken);
+            }
+
+            return DiscordSignal.None;
+        }
+
+        private async Task<bool> PrepareDonationCycleAsync(
+            DateTime deadline,
+            Graphics screenCapture,
+            Bitmap pixel,
+            ColorHelpers colorHelper,
+            CancellationToken cancellationToken)
+        {
+            ClickAt(new Point(1374, 992));
+            await Task.Delay(150, cancellationToken);
+            SendUnicodeText($"STARTING - DONATING UNTIL {deadline:HH:mm}");
+            await Task.Delay(300, cancellationToken);
+            TapKey(VirtualKeyEnter);
+            await Task.Delay(300, cancellationToken);
+
+            TapKey(VirtualKeyLeftWindows);
+            await Task.Delay(300, cancellationToken);
+            SendUnicodeText("clash of clans");
+            await Task.Delay(400, cancellationToken);
+            TapKey(VirtualKeyEnter);
+
+            if (!await WaitForPixelAsync(
+                    new Point(386, 255),
+                    ClashOfClansColor,
+                    TimeSpan.FromMinutes(10),
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken))
+            {
+                MessageBox.Show(
+                    this,
+                    "no se pudo detectar clash of clans corriendo",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                await FocusDiscordAsync(cancellationToken);
+                return false;
+            }
+
+            PressKeyDown(VirtualKeyLeftWindows);
+            try
+            {
+                await Task.Delay(500, cancellationToken);
+                TapKey(VirtualKeyLeft);
+                await Task.Delay(500, cancellationToken);
+                TapKey(VirtualKeyUp);
+                await Task.Delay(500, cancellationToken);
+            }
+            finally
+            {
+                ReleaseKey(VirtualKeyLeftWindows);
+            }
+
+            await Task.Delay(500, cancellationToken);
+            TapKey(VirtualKeyEscape);
+            await Task.Delay(500, cancellationToken);
+
+            if (!await WaitForPixelAsync(
+                    new Point(23, 296),
+                    ClanChatColor,
+                    TimeSpan.FromMinutes(5),
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken))
+            {
+                MessageBox.Show(
+                    this,
+                    "no se encontro el chat del clan",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                await FocusDiscordAsync(cancellationToken);
+                return false;
+            }
+
+            ClickAt(new Point(23, 296));
+
+            if (!await WaitForPixelAsync(
+                    new Point(28, 56),
+                    ClanChatOpenColor,
+                    TimeSpan.FromMinutes(5),
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken))
+            {
+                MessageBox.Show(
+                    this,
+                    "no se pudo verificar que el chat de clan haya abierto",
+                    "Donatello",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                await FocusDiscordAsync(cancellationToken);
+                return false;
             }
 
             return true;
         }
 
-        private void btnScan_Click(object sender, EventArgs e)
+        private async Task<bool> WaitForPixelAsync(
+            Point position,
+            Color targetColor,
+            TimeSpan timeout,
+            Graphics screenCapture,
+            Bitmap pixel,
+            ColorHelpers colorHelper,
+            CancellationToken cancellationToken)
         {
-            ColorHelpers colorHelper = new ColorHelpers();
-            using Bitmap pixel = new Bitmap(1, 1);
-            using Graphics screenCapture = Graphics.FromImage(pixel);
-            Point? modalReferencePixel = null;
-
-            for (int y = 74; y < 487; y++)
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            while (stopwatch.Elapsed < timeout)
             {
-                Point donationButtonPixel = new Point(218, y);
-                Cursor.Position = donationButtonPixel;
-                Color currentPixelColor = CapturePixel(screenCapture, pixel, donationButtonPixel);
-                UpdateColorLabels(currentPixelColor);
-
-                if (colorHelper.isToleratedGreenDonationColorValue("red", currentPixelColor.R)
-                    && colorHelper.isToleratedGreenDonationColorValue("green", currentPixelColor.G)
-                    && colorHelper.isToleratedGreenDonationColorValue("blue", currentPixelColor.B))
+                cancellationToken.ThrowIfCancellationRequested();
+                UpdateCountdownLabel();
+                Color currentColor = CapturePixel(screenCapture, pixel, position);
+                if (colorHelper.IsWithinTolerance(currentColor, targetColor, 15))
                 {
-                    btnDonationGreenBox.Text = "Found";
-                    btnDonationGreenBox.BackColor = currentPixelColor;
+                    return true;
+                }
+
+                await Task.Delay(200, cancellationToken);
+            }
+
+            return false;
+        }
+
+        private async Task<DonationPassResult> RunDonationPassAsync(
+            DateTime deadline,
+            ColorHelpers colorHelper,
+            Graphics screenCapture,
+            Bitmap pixel,
+            CancellationToken cancellationToken)
+        {
+            bool donationButtonFound = false;
+            while (!donationButtonFound && DateTime.Now < deadline)
+            {
+                for (int y = 74; y <= 465; y++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (DateTime.Now >= deadline)
+                    {
+                        break;
+                    }
+
+                    UpdateCountdownLabel();
+                    Point donationButtonPixel = new(218, y);
                     Cursor.Position = donationButtonPixel;
-                    Click();
-                    break;
+                    Color currentPixelColor = CapturePixel(screenCapture, pixel, donationButtonPixel);
+
+                    if (colorHelper.isToleratedGreenDonationColorValue("red", currentPixelColor.R)
+                        && colorHelper.isToleratedGreenDonationColorValue("green", currentPixelColor.G)
+                        && colorHelper.isToleratedGreenDonationColorValue("blue", currentPixelColor.B))
+                    {
+                        ClickMouse();
+                        donationButtonFound = true;
+                        break;
+                    }
+
+                    await Task.Delay(1, cancellationToken);
                 }
             }
 
+            if (!donationButtonFound)
+            {
+                return DonationPassResult.CycleDeadlineReached;
+            }
+
+            Point? modalReferencePixel = null;
             for (int y = 35; y < 505; y++)
             {
-                Point potentialModalReferencePixel = new Point(512, y);
+                cancellationToken.ThrowIfCancellationRequested();
+                UpdateCountdownLabel();
+                Point potentialModalReferencePixel = new(512, y);
                 Cursor.Position = potentialModalReferencePixel;
                 Color currentPixelColor = CapturePixel(screenCapture, pixel, potentialModalReferencePixel);
-                UpdateColorLabels(currentPixelColor);
 
                 if (!IsDonationModalColor(colorHelper, currentPixelColor))
                 {
+                    await Task.Delay(1, cancellationToken);
                     continue;
                 }
 
                 modalReferencePixel = potentialModalReferencePixel;
-                btnDonationModalElixirDrop.Text = "Found";
-                btnDonationModalElixirDrop.BackColor = currentPixelColor;
                 break;
             }
 
@@ -233,7 +513,7 @@ namespace Donatello
                     "Donatello",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
-                return;
+                return DonationPassResult.ModalNotFound;
             }
 
             int troopRowY = referencePixel.Y + 80;
@@ -258,52 +538,330 @@ namespace Donatello
             {
                 for (int page = 0; page < 5 && isDonationModalOpen; page++)
                 {
-                    isDonationModalOpen = DonateSlots(
+                    (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
                         troopSlots,
                         2,
-                        ref activeModalReferencePixel,
+                        activeModalReferencePixel,
                         colorHelper,
                         screenCapture,
-                        pixel);
+                        pixel,
+                        cancellationToken);
 
                     if (isDonationModalOpen && page < 4)
                     {
-                        // Arrastrar a la izquierda desplaza la lista hacia la siguiente página.
                         Cursor.Position = troopSlots[^1];
-                        Drag(365, "left");
-                        Thread.Sleep(200);
+                        await DragAsync(365, "left", cancellationToken);
+                        await Task.Delay(200, cancellationToken);
                     }
                 }
 
                 for (int page = 0; page < 3 && isDonationModalOpen; page++)
                 {
-                    isDonationModalOpen = DonateSlots(
+                    (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
                         spellSlots,
                         1,
-                        ref activeModalReferencePixel,
+                        activeModalReferencePixel,
                         colorHelper,
                         screenCapture,
-                        pixel);
+                        pixel,
+                        cancellationToken);
 
                     if (isDonationModalOpen && page < 2)
                     {
                         Cursor.Position = spellSlots[^1];
-                        Drag(365, "left");
-                        Thread.Sleep(200);
+                        await DragAsync(365, "left", cancellationToken);
+                        await Task.Delay(200, cancellationToken);
                     }
                 }
             }
 
-            if (!isDonationModalOpen)
+            return DonationPassResult.Completed;
+        }
+
+        private async Task<(bool IsOpen, Point ModalReferencePixel)> DonateSlotsAsync(
+            Point[] troopSlots,
+            int attemptsPerSlot,
+            Point modalReferencePixel,
+            ColorHelpers colorHelper,
+            Graphics screenCapture,
+            Bitmap pixel,
+            CancellationToken cancellationToken)
+        {
+            Point activeModalReferencePixel = modalReferencePixel;
+            foreach (Point troopSlot in troopSlots)
             {
-                btnScan.Text = "Scan completo";
-                MessageBox.Show(
-                    this,
-                    "Flow finalizado correctamente",
-                    "Donatello",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                for (int attempt = 0; attempt < attemptsPerSlot; attempt++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    UpdateCountdownLabel();
+                    Cursor.Position = troopSlot;
+                    await Task.Delay(200, cancellationToken);
+                    ClickMouse();
+
+                    Cursor.Position = activeModalReferencePixel;
+                    Color currentModalPixelColor = CapturePixel(screenCapture, pixel, activeModalReferencePixel);
+
+                    if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
+                    {
+                        await Task.Delay(100, cancellationToken);
+                        currentModalPixelColor = CapturePixel(screenCapture, pixel, activeModalReferencePixel);
+
+                        if (!IsDonationModalColor(colorHelper, currentModalPixelColor)
+                            && !IsDonationModalStillOpen(
+                                activeModalReferencePixel,
+                                colorHelper,
+                                screenCapture,
+                                pixel))
+                        {
+                            return (false, activeModalReferencePixel);
+                        }
+                    }
+                }
+            }
+
+            return (true, activeModalReferencePixel);
+        }
+
+        private async Task DragAsync(int pixels, string direction, CancellationToken cancellationToken)
+        {
+            int startX = Cursor.Position.X;
+            int startY = Cursor.Position.Y;
+            int endX = startX;
+            int endY = startY;
+
+            switch (direction.ToLowerInvariant())
+            {
+                case "up": endY -= pixels; break;
+                case "down": endY += pixels; break;
+                case "left": endX -= pixels; break;
+                case "right": endX += pixels; break;
+                default: return;
+            }
+
+            SetLeftMouseButton(true);
+            try
+            {
+                for (int step = 1; step <= 60; step++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    UpdateCountdownLabel();
+                    int currentX = startX + (endX - startX) * step / 60;
+                    int currentY = startY + (endY - startY) * step / 60;
+                    Cursor.Position = new Point(currentX, currentY);
+                    await Task.Delay(10, cancellationToken);
+                }
+
+                await Task.Delay(150, cancellationToken);
+            }
+            finally
+            {
+                SetLeftMouseButton(false);
+            }
+        }
+
+        private async Task FinalizeDonationCycleAsync(CancellationToken cancellationToken)
+        {
+            ClickAt(new Point(936, 17));
+            await Task.Delay(500, cancellationToken);
+            ClickAt(new Point(1421, 992));
+            await Task.Delay(150, cancellationToken);
+            SendUnicodeText("🛑");
+            TapKey(VirtualKeyEnter);
+        }
+
+        private static bool IsDonationModalStillOpen(
+            Point modalReferencePixel,
+            ColorHelpers colorHelper,
+            Graphics screenCapture,
+            Bitmap pixel)
+        {
+            Point backgroundPixel = new(modalReferencePixel.X - 27, modalReferencePixel.Y - 12);
+            Color backgroundColor = CapturePixel(screenCapture, pixel, backgroundPixel);
+            return colorHelper.IsWithinTolerance(backgroundColor, DonationModalOpenBackgroundColor, 15);
+        }
+
+        private static bool IsDonationModalColor(ColorHelpers colorHelper, Color color)
+        {
+            return colorHelper.isToleratedElixirDropModalColor("red", color.R)
+                && colorHelper.isToleratedElixirDropModalColor("green", color.G)
+                && colorHelper.isToleratedElixirDropModalColor("blue", color.B);
+        }
+
+        private static Color CapturePixel(Graphics screenCapture, Bitmap pixel, Point location)
+        {
+            screenCapture.CopyFromScreen(location, Point.Empty, new Size(1, 1));
+            return pixel.GetPixel(0, 0);
+        }
+
+        private void ClickAt(Point position)
+        {
+            Cursor.Position = position;
+            ClickMouse();
+        }
+
+        private void ClickMouse()
+        {
+            SetLeftMouseButton(true);
+            SetLeftMouseButton(false);
+        }
+
+        private void SetLeftMouseButton(bool isDown)
+        {
+            if (_leftMouseButtonHeld == isDown)
+            {
                 return;
+            }
+
+            mouse_event(isDown ? LeftDown : LeftUp, 0, 0, 0, UIntPtr.Zero);
+            _leftMouseButtonHeld = isDown;
+        }
+
+        private void TapKey(ushort virtualKey)
+        {
+            PressKeyDown(virtualKey);
+            ReleaseKey(virtualKey);
+        }
+
+        private void PressKeyDown(ushort virtualKey)
+        {
+            SendKeyboardInput(virtualKey, 0, 0);
+            _pressedKeys.Add(virtualKey);
+        }
+
+        private void ReleaseKey(ushort virtualKey)
+        {
+            if (!_pressedKeys.Contains(virtualKey))
+            {
+                return;
+            }
+
+            SendKeyboardInput(virtualKey, 0, KeyEventKeyUp);
+            _pressedKeys.Remove(virtualKey);
+        }
+
+        private static void SendUnicodeText(string text)
+        {
+            foreach (char character in text)
+            {
+                SendKeyboardInput(0, character, KeyEventUnicode);
+                SendKeyboardInput(0, character, KeyEventUnicode | KeyEventKeyUp);
+            }
+        }
+
+        private static void SendKeyboardInput(ushort virtualKey, ushort scanCode, uint flags)
+        {
+            Input input = new()
+            {
+                Type = InputKeyboard,
+                Union = new InputUnion
+                {
+                    Keyboard = new KeyboardInput
+                    {
+                        VirtualKey = virtualKey,
+                        ScanCode = scanCode,
+                        Flags = flags
+                    }
+                }
+            };
+
+            Input[] inputs = [input];
+            if (SendInput(1, inputs, Marshal.SizeOf<Input>()) != 1)
+            {
+                throw new InvalidOperationException("No se pudo enviar una tecla al sistema.");
+            }
+        }
+
+        private void ReleaseInput()
+        {
+            if (_leftMouseButtonHeld)
+            {
+                try
+                {
+                    SetLeftMouseButton(false);
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            foreach (ushort virtualKey in _pressedKeys)
+            {
+                try
+                {
+                    SendKeyboardInput(virtualKey, 0, KeyEventKeyUp);
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            _pressedKeys.Clear();
+        }
+
+        private static async Task FocusDiscordAsync(CancellationToken cancellationToken)
+        {
+            IntPtr discordWindow = IntPtr.Zero;
+            foreach (Process process in Process.GetProcessesByName("Discord"))
+            {
+                using (process)
+                {
+                    discordWindow = process.MainWindowHandle;
+                    if (discordWindow != IntPtr.Zero)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (discordWindow == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("No se encontró una ventana de Discord para reanudar el escaneo.");
+            }
+
+            ShowWindow(discordWindow, ShowWindowRestore);
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            while (stopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                SetForegroundWindow(discordWindow);
+                if (GetForegroundWindow() == discordWindow)
+                {
+                    return;
+                }
+
+                await Task.Delay(100, cancellationToken);
+            }
+
+            throw new InvalidOperationException("No se pudo activar Discord para reanudar el escaneo.");
+        }
+
+        private void SetModeLabel(string mode)
+        {
+            lblMode.Text = mode;
+            UpdateCountdownLabel();
+        }
+
+        private void UpdateCountdownLabel()
+        {
+            string text;
+            if (_cycleDeadline is DateTime deadline)
+            {
+                TimeSpan remaining = deadline - DateTime.Now;
+                if (remaining < TimeSpan.Zero)
+                {
+                    remaining = TimeSpan.Zero;
+                }
+
+                text = $"Tiempo restante: {remaining:mm\\:ss}";
+            }
+            else
+            {
+                text = "Tiempo restante: --:--";
+            }
+
+            if (lblCountdown.Text != text)
+            {
+                lblCountdown.Text = text;
             }
         }
     }

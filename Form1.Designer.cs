@@ -1,134 +1,65 @@
-﻿namespace Donatello
+namespace Donatello
 {
     partial class Donatello
     {
-        /// <summary>
-        ///  Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
-        /// <summary>
-        ///  Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing && components != null)
             {
                 components.Dispose();
             }
+
             base.Dispose(disposing);
         }
 
         #region Windows Form Designer generated code
 
-        /// <summary>
-        ///  Required method for Designer support - do not modify
-        ///  the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
-            btnDonationGreenBox = new Button();
-            lblR = new Label();
-            lblG = new Label();
-            lblB = new Label();
-            lblDonationGreenBox = new Label();
-            btnScan = new Button();
-            btnDonationModalElixirDrop = new Button();
+            lblMode = new Label();
+            lblCountdown = new Label();
             SuspendLayout();
             // 
-            // btnDonationGreenBox
+            // lblMode
             // 
-            btnDonationGreenBox.Location = new Point(199, 77);
-            btnDonationGreenBox.Name = "btnDonationGreenBox";
-            btnDonationGreenBox.Size = new Size(75, 23);
-            btnDonationGreenBox.TabIndex = 1;
-            btnDonationGreenBox.UseVisualStyleBackColor = true;
-            btnDonationGreenBox.Click += button1_Click;
+            lblMode.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            lblMode.Location = new Point(150, 205);
+            lblMode.Name = "lblMode";
+            lblMode.Size = new Size(674, 42);
+            lblMode.TabIndex = 0;
+            lblMode.Text = "Discord scanning";
+            lblMode.TextAlign = ContentAlignment.MiddleCenter;
             // 
-            // lblR
+            // lblCountdown
             // 
-            lblR.AutoSize = true;
-            lblR.Location = new Point(564, 160);
-            lblR.Name = "lblR";
-            lblR.Size = new Size(38, 15);
-            lblR.TabIndex = 2;
-            lblR.Text = "label1";
-            lblR.Click += label1_Click;
-            // 
-            // lblG
-            // 
-            lblG.AutoSize = true;
-            lblG.Location = new Point(564, 187);
-            lblG.Name = "lblG";
-            lblG.Size = new Size(38, 15);
-            lblG.TabIndex = 3;
-            lblG.Text = "label1";
-            // 
-            // lblB
-            // 
-            lblB.AutoSize = true;
-            lblB.Location = new Point(564, 211);
-            lblB.Name = "lblB";
-            lblB.Size = new Size(38, 15);
-            lblB.TabIndex = 4;
-            lblB.Text = "label1";
-            // 
-            // lblDonationGreenBox
-            // 
-            lblDonationGreenBox.AutoSize = true;
-            lblDonationGreenBox.Location = new Point(199, 59);
-            lblDonationGreenBox.Name = "lblDonationGreenBox";
-            lblDonationGreenBox.Size = new Size(112, 15);
-            lblDonationGreenBox.TabIndex = 5;
-            lblDonationGreenBox.Text = "Donation Green Box";
-            // 
-            // btnScan
-            // 
-            btnScan.Location = new Point(27, 80);
-            btnScan.Name = "btnScan";
-            btnScan.Size = new Size(75, 23);
-            btnScan.TabIndex = 8;
-            btnScan.Text = "Scan";
-            btnScan.UseVisualStyleBackColor = true;
-            btnScan.Click += btnScan_Click;
-            // 
-            // btnDonationModalElixirDrop
-            // 
-            btnDonationModalElixirDrop.Location = new Point(199, 152);
-            btnDonationModalElixirDrop.Name = "btnDonationModalElixirDrop";
-            btnDonationModalElixirDrop.Size = new Size(75, 23);
-            btnDonationModalElixirDrop.TabIndex = 9;
-            btnDonationModalElixirDrop.UseVisualStyleBackColor = true;
+            lblCountdown.Font = new Font("Segoe UI", 12F, FontStyle.Regular);
+            lblCountdown.Location = new Point(150, 252);
+            lblCountdown.Name = "lblCountdown";
+            lblCountdown.Size = new Size(674, 30);
+            lblCountdown.TabIndex = 1;
+            lblCountdown.Text = "Tiempo restante: --:--";
+            lblCountdown.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // Donatello
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ControlDark;
-            ClientSize = new Size(800, 450);
-            Controls.Add(btnDonationModalElixirDrop);
-            Controls.Add(btnScan);
-            Controls.Add(lblDonationGreenBox);
-            Controls.Add(lblB);
-            Controls.Add(lblG);
-            Controls.Add(lblR);
-            Controls.Add(btnDonationGreenBox);
+            Location = new Point(0, 516);
             Name = "Donatello";
+            StartPosition = FormStartPosition.Manual;
             Text = "Donatello";
+            Size = new Size(974, 523);
+            Controls.Add(lblCountdown);
+            Controls.Add(lblMode);
             ResumeLayout(false);
-            PerformLayout();
         }
 
         #endregion
-        private Button btnDonationGreenBox;
-        private Label lblR;
-        private Label lblG;
-        private Label lblB;
-        private Label lblDonationGreenBox;
-        private Button btnTopModalGrayBg;
-        private Label lblDonationModalElixirDrop;
-        private Button btnScan;
-        private Button btnDonationModalElixirDrop;
+
+        private Label lblMode;
+        private Label lblCountdown;
     }
 }
