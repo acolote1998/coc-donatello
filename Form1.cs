@@ -556,9 +556,13 @@ namespace Donatello
             }
 
             bool isDonationModalOpen = true;
-            for (int flow = 0; flow < 5 && isDonationModalOpen; flow++)
+            bool hasTroopPage = true;
+            bool hasSpellPage = true;
+            int troopScrollCount = 0;
+            int spellScrollCount = 0;
+            while (isDonationModalOpen && (hasTroopPage || hasSpellPage))
             {
-                for (int page = 0; page < 5 && isDonationModalOpen; page++)
+                if (hasTroopPage)
                 {
                     (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
                         troopSlots,
@@ -569,15 +573,13 @@ namespace Donatello
                         pixel,
                         cancellationToken);
 
-                    if (isDonationModalOpen && page < 4)
+                    if (!isDonationModalOpen)
                     {
-                        Cursor.Position = troopSlots[^1];
-                        await DragAsync(365, "left", cancellationToken);
-                        await Task.Delay(200, cancellationToken);
+                        break;
                     }
                 }
 
-                for (int page = 0; page < 3 && isDonationModalOpen; page++)
+                if (hasSpellPage)
                 {
                     (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
                         spellSlots,
@@ -588,11 +590,39 @@ namespace Donatello
                         pixel,
                         cancellationToken);
 
-                    if (isDonationModalOpen && page < 2)
+                    if (!isDonationModalOpen)
+                    {
+                        break;
+                    }
+                }
+
+                if (hasTroopPage)
+                {
+                    if (troopScrollCount < 5)
+                    {
+                        Cursor.Position = troopSlots[^1];
+                        await DragAsync(365, "left", cancellationToken);
+                        await Task.Delay(200, cancellationToken);
+                        troopScrollCount++;
+                    }
+                    else
+                    {
+                        hasTroopPage = false;
+                    }
+                }
+
+                if (hasSpellPage)
+                {
+                    if (spellScrollCount < 3)
                     {
                         Cursor.Position = spellSlots[^1];
                         await DragAsync(365, "left", cancellationToken);
                         await Task.Delay(200, cancellationToken);
+                        spellScrollCount++;
+                    }
+                    else
+                    {
+                        hasSpellPage = false;
                     }
                 }
             }
@@ -697,6 +727,12 @@ namespace Donatello
             Graphics screenCapture,
             Bitmap pixel)
         {
+            Color modalColor = CapturePixel(screenCapture, pixel, modalReferencePixel);
+            if (IsDonationModalColor(colorHelper, modalColor))
+            {
+                return true;
+            }
+
             Point backgroundPixel = new(modalReferencePixel.X - 27, modalReferencePixel.Y - 12);
             Color backgroundColor = CapturePixel(screenCapture, pixel, backgroundPixel);
             if (colorHelper.IsWithinTolerance(backgroundColor, DonationModalOpenBackgroundColor, 15))
