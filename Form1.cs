@@ -30,6 +30,7 @@ namespace Donatello
         private static readonly Color ClanChatColor = Color.FromArgb(202, 183, 145);
         private static readonly Color ClanChatOpenColor = Color.FromArgb(79, 151, 192);
         private static readonly Color DonationModalOpenBackgroundColor = Color.FromArgb(153, 138, 120);
+        private static readonly Color DonationModalOpenFallbackColor = Color.FromArgb(231, 231, 231);
 
         private readonly CancellationTokenSource _automationCancellation = new();
         private readonly HashSet<ushort> _pressedKeys = new();
@@ -50,6 +51,7 @@ namespace Donatello
         {
             Completed,
             ModalNotFound,
+            StopSignalDetected,
             CycleDeadlineReached
         }
 
@@ -253,6 +255,13 @@ namespace Donatello
                 if (passResult == DonationPassResult.ModalNotFound)
                 {
                     await FocusDiscordAsync(cancellationToken);
+                    return;
+                }
+
+                if (passResult == DonationPassResult.StopSignalDetected)
+                {
+                    SetModeLabel("Donation mode");
+                    await FinalizeDonationCycleAsync(cancellationToken);
                     return;
                 }
 
@@ -479,6 +488,19 @@ namespace Donatello
 
                     await Task.Delay(1, cancellationToken);
                 }
+
+                if (!donationButtonFound && DateTime.Now < deadline)
+                {
+                    DiscordSignal signal = await ScanDiscordPassAsync(
+                        screenCapture,
+                        pixel,
+                        colorHelper,
+                        cancellationToken);
+                    if (signal == DiscordSignal.Stop)
+                    {
+                        return DonationPassResult.StopSignalDetected;
+                    }
+                }
             }
 
             if (!donationButtonFound)
@@ -677,7 +699,14 @@ namespace Donatello
         {
             Point backgroundPixel = new(modalReferencePixel.X - 27, modalReferencePixel.Y - 12);
             Color backgroundColor = CapturePixel(screenCapture, pixel, backgroundPixel);
-            return colorHelper.IsWithinTolerance(backgroundColor, DonationModalOpenBackgroundColor, 15);
+            if (colorHelper.IsWithinTolerance(backgroundColor, DonationModalOpenBackgroundColor, 15))
+            {
+                return true;
+            }
+
+            Point fallbackPixel = new(modalReferencePixel.X, modalReferencePixel.Y + 200);
+            Color fallbackColor = CapturePixel(screenCapture, pixel, fallbackPixel);
+            return colorHelper.IsWithinTolerance(fallbackColor, DonationModalOpenFallbackColor, 15);
         }
 
         private static bool IsDonationModalColor(ColorHelpers colorHelper, Color color)
