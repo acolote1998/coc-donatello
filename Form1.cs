@@ -31,6 +31,9 @@ namespace Donatello
         private static readonly Color ClanChatOpenColor = Color.FromArgb(79, 151, 192);
         private static readonly Color DonationModalOpenBackgroundColor = Color.FromArgb(153, 138, 120);
         private static readonly Color DonationModalOpenFallbackColor = Color.FromArgb(231, 231, 231);
+        private static readonly int[] TroopSlotsBeforeSpellsOrder = [0, 1, 2, 7, 8, 9];
+        private static readonly int[] TroopSlotsAfterSpellsOrder = [3, 4, 5, 6, 10, 11, 12, 13];
+        private static readonly int[] SpellDonationOrder = [0, 1, 2, 3, 4, 5, 6];
 
         private readonly CancellationTokenSource _automationCancellation = new();
         private readonly HashSet<ushort> _pressedKeys = new();
@@ -562,38 +565,51 @@ namespace Donatello
             int spellScrollCount = 0;
             while (isDonationModalOpen && (hasTroopPage || hasSpellPage))
             {
-                if (hasTroopPage)
+                for (int flow = 0; flow < 3 && isDonationModalOpen; flow++)
                 {
-                    (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
-                        troopSlots,
-                        2,
-                        activeModalReferencePixel,
-                        colorHelper,
-                        screenCapture,
-                        pixel,
-                        cancellationToken);
-
-                    if (!isDonationModalOpen)
+                    if (hasTroopPage)
                     {
-                        break;
+                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                            troopSlots,
+                            TroopSlotsBeforeSpellsOrder,
+                            5,
+                            activeModalReferencePixel,
+                            colorHelper,
+                            screenCapture,
+                            pixel,
+                            cancellationToken);
+                    }
+
+                    if (isDonationModalOpen && hasSpellPage)
+                    {
+                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                            spellSlots,
+                            SpellDonationOrder,
+                            2,
+                            activeModalReferencePixel,
+                            colorHelper,
+                            screenCapture,
+                            pixel,
+                            cancellationToken);
+                    }
+
+                    if (isDonationModalOpen && hasTroopPage)
+                    {
+                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                            troopSlots,
+                            TroopSlotsAfterSpellsOrder,
+                            5,
+                            activeModalReferencePixel,
+                            colorHelper,
+                            screenCapture,
+                            pixel,
+                            cancellationToken);
                     }
                 }
 
-                if (hasSpellPage)
+                if (!isDonationModalOpen)
                 {
-                    (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
-                        spellSlots,
-                        1,
-                        activeModalReferencePixel,
-                        colorHelper,
-                        screenCapture,
-                        pixel,
-                        cancellationToken);
-
-                    if (!isDonationModalOpen)
-                    {
-                        break;
-                    }
+                    break;
                 }
 
                 if (hasTroopPage)
@@ -632,6 +648,7 @@ namespace Donatello
 
         private async Task<(bool IsOpen, Point ModalReferencePixel)> DonateSlotsAsync(
             Point[] troopSlots,
+            int[] slotOrder,
             int attemptsPerSlot,
             Point modalReferencePixel,
             ColorHelpers colorHelper,
@@ -640,8 +657,9 @@ namespace Donatello
             CancellationToken cancellationToken)
         {
             Point activeModalReferencePixel = modalReferencePixel;
-            foreach (Point troopSlot in troopSlots)
+            foreach (int slotIndex in slotOrder)
             {
+                Point troopSlot = troopSlots[slotIndex];
                 for (int attempt = 0; attempt < attemptsPerSlot; attempt++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -740,7 +758,7 @@ namespace Donatello
                 return true;
             }
 
-            Point fallbackPixel = new(modalReferencePixel.X, modalReferencePixel.Y + 200);
+            Point fallbackPixel = new(modalReferencePixel.X, modalReferencePixel.Y + 186);
             Color fallbackColor = CapturePixel(screenCapture, pixel, fallbackPixel);
             return colorHelper.IsWithinTolerance(fallbackColor, DonationModalOpenFallbackColor, 15);
         }
