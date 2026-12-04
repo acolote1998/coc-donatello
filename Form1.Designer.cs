@@ -39,7 +39,7 @@ namespace Donatello
             lblCountdown.Name = "lblCountdown";
             lblCountdown.Size = new Size(674, 30);
             lblCountdown.TabIndex = 1;
-            lblCountdown.Text = "Tiempo restante: --:--";
+            lblCountdown.Text = "Time left: --:--";
             lblCountdown.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // Donatello
@@ -47,11 +47,11 @@ namespace Donatello
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ControlDark;
-            Location = new Point(0, 540);
+            Location = new Point(0, 516);
             Name = "Donatello";
             StartPosition = FormStartPosition.Manual;
             Text = "Donatello";
-            Size = new Size(960, 540);
+            Size = new Size(974, 523);
             Controls.Add(lblCountdown);
             Controls.Add(lblMode);
             ResumeLayout(false);

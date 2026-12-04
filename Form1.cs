@@ -935,11 +935,11 @@ namespace Donatello
                     remaining = TimeSpan.Zero;
                 }
 
-                text = $"Tiempo restante: {remaining:mm\\:ss}";
+                text = $"Time left: {remaining:mm\\:ss}";
             }
             else
             {
-                text = "Tiempo restante: --:--";
+                text = "Time left: --:--";
             }
 
             if (lblCountdown.Text != text)
