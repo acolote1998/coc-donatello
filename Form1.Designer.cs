@@ -47,11 +47,11 @@ namespace Donatello
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ControlDark;
-            Location = new Point(0, 516);
+            Location = new Point(0, 540);
             Name = "Donatello";
             StartPosition = FormStartPosition.Manual;
             Text = "Donatello";
-            Size = new Size(974, 523);
+            Size = new Size(960, 540);
             Controls.Add(lblCountdown);
             Controls.Add(lblMode);
             ResumeLayout(false);
