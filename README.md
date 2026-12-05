@@ -47,7 +47,7 @@ A detected stop or 15-minute timeout ends the cycle and posts 🛑.
    dotnet run --project Donatello.csproj
    ```
 
-Donatello begins scanning as soon as its window opens; there is no separate start button. Close its window to stop automation. Closing cancels the current operation and releases held input.
+Donatello begins scanning as soon as its window opens; there is no separate start button. Hold **Ctrl + Shift** to close the app, or close its window to stop automation. Closing cancels the current operation and releases held input.
 
 ## Screenshots and videos
 
