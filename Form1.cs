@@ -35,9 +35,10 @@ namespace Donatello
         private static readonly Color ClanChatOpenColor = Color.FromArgb(79, 151, 192);
         private static readonly Color DonationModalOpenBackgroundColor = Color.FromArgb(153, 138, 120);
         private static readonly Color DonationModalOpenFallbackColor = Color.FromArgb(231, 231, 231);
-        private static readonly int[] TroopSlotsBeforeSpellsOrder = [0, 1, 2, 7, 8, 9];
-        private static readonly int[] TroopSlotsAfterSpellsOrder = [3, 4, 5, 6, 10, 11, 12, 13];
-        private static readonly int[] SpellDonationOrder = [0, 1, 2, 3, 4, 5, 6];
+        private static readonly int[] TroopSlotsBeforeSpellsOrder = [0, 1, 7, 8];
+        private static readonly int[] TroopSlotsAfterSpellsOrder = [2, 3, 4, 5, 6, 9, 10, 11, 12, 13];
+        private static readonly int[] SpellSlotsBeforeTroopsOrder = [0, 1, 2];
+        private static readonly int[] SpellSlotsAfterTroopsOrder = [3, 4, 5, 6];
 
         private readonly CancellationTokenSource _automationCancellation = new();
         private readonly HashSet<ushort> _pressedKeys = new();
@@ -473,7 +474,10 @@ namespace Donatello
             SendUnicodeText($"STARTING - DONATING UNTIL {deadline:HH:mm}");
             await Task.Delay(300, cancellationToken);
             TapKey(VirtualKeyEnter);
-            await Task.Delay(300, cancellationToken);
+            await Task.Delay(500, cancellationToken);
+            SendUnicodeText("💚");
+            TapKey(VirtualKeyEnter);
+            await Task.Delay(500, cancellationToken);
 
             TapKey(VirtualKeyLeftWindows);
             await Task.Delay(300, cancellationToken);
@@ -809,7 +813,7 @@ namespace Donatello
                     {
                         var result = await DonateSlotsAsync(
                             spellSlots,
-                            SpellDonationOrder,
+                            SpellSlotsBeforeTroopsOrder,
                             2,
                             activeModalReferencePixel,
                             colorHelper,
@@ -825,22 +829,44 @@ namespace Donatello
                     }
                 }
 
-                for (int flow = 0; flow < 3 && isDonationModalOpen && hasTroopPage; flow++)
+                for (int flow = 0; flow < 3 && isDonationModalOpen && (hasTroopPage || hasSpellPage); flow++)
                 {
-                    var result = await DonateSlotsAsync(
-                        troopSlots,
-                        TroopSlotsAfterSpellsOrder,
-                        5,
-                        activeModalReferencePixel,
-                        colorHelper,
-                        screenCapture,
-                        pixel,
-                        cancellationToken);
-                    isDonationModalOpen = result.IsOpen;
-                    activeModalReferencePixel = result.ModalReferencePixel;
-                    if (result.StopSignalDetected)
+                    if (hasTroopPage)
                     {
-                        return DonationPassResult.StopSignalDetected;
+                        var result = await DonateSlotsAsync(
+                            troopSlots,
+                            TroopSlotsAfterSpellsOrder,
+                            5,
+                            activeModalReferencePixel,
+                            colorHelper,
+                            screenCapture,
+                            pixel,
+                            cancellationToken);
+                        isDonationModalOpen = result.IsOpen;
+                        activeModalReferencePixel = result.ModalReferencePixel;
+                        if (result.StopSignalDetected)
+                        {
+                            return DonationPassResult.StopSignalDetected;
+                        }
+                    }
+
+                    if (isDonationModalOpen && hasSpellPage)
+                    {
+                        var result = await DonateSlotsAsync(
+                            spellSlots,
+                            SpellSlotsAfterTroopsOrder,
+                            2,
+                            activeModalReferencePixel,
+                            colorHelper,
+                            screenCapture,
+                            pixel,
+                            cancellationToken);
+                        isDonationModalOpen = result.IsOpen;
+                        activeModalReferencePixel = result.ModalReferencePixel;
+                        if (result.StopSignalDetected)
+                        {
+                            return DonationPassResult.StopSignalDetected;
+                        }
                     }
                 }
 
