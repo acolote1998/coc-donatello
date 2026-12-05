@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -125,10 +127,108 @@ namespace Donatello
         public Donatello()
         {
             InitializeComponent();
+            DoubleBuffered = true;
             TransparencyKey = Color.Magenta;
             Shown += Donatello_Shown;
             FormClosing += Donatello_FormClosing;
             SetModeLabel("Discord scanning");
+        }
+
+        private void btnClose_Click(object? sender, EventArgs e) => Close();
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Graphics graphics = e.Graphics;
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+            using LinearGradientBrush background = new(
+                ClientRectangle,
+                Color.FromArgb(19, 32, 25),
+                Color.FromArgb(55, 78, 42),
+                LinearGradientMode.Vertical);
+            graphics.FillRectangle(background, ClientRectangle);
+
+            using SolidBrush shadowHill = new(Color.FromArgb(100, 12, 25, 18));
+            graphics.FillPolygon(shadowHill, [
+                new Point(0, 454), new Point(157, 413), new Point(303, 469),
+                new Point(490, 402), new Point(674, 470), new Point(835, 422),
+                new Point(960, 459), new Point(960, 540), new Point(0, 540)
+            ]);
+
+            using SolidBrush farHill = new(Color.FromArgb(65, 104, 117, 61));
+            graphics.FillPolygon(farHill, [
+                new Point(0, 500), new Point(135, 459), new Point(288, 510),
+                new Point(445, 457), new Point(624, 510), new Point(801, 462),
+                new Point(960, 501), new Point(960, 540), new Point(0, 540)
+            ]);
+
+            using Pen outerFrame = new(Color.FromArgb(195, 151, 72), 2F);
+            using Pen innerFrame = new(Color.FromArgb(105, 190, 157, 94), 1F);
+            graphics.DrawRectangle(outerFrame, 8, 8, 943, 523);
+            graphics.DrawRectangle(innerFrame, 14, 14, 931, 511);
+
+            DrawCastleEmblem(graphics);
+
+            using Font titleFont = new("Segoe UI", 24F, FontStyle.Bold);
+            using Font subtitleFont = new("Segoe UI", 9F, FontStyle.Bold);
+            using SolidBrush titleBrush = new(Color.FromArgb(248, 239, 213));
+            using SolidBrush goldBrush = new(Color.FromArgb(226, 185, 105));
+            graphics.DrawString("DONATELLO", titleFont, titleBrush, 126, 28);
+            graphics.DrawString("CLAN DONATION AUTOMATION", subtitleFont, goldBrush, 130, 68);
+
+            using Pen titleRule = new(Color.FromArgb(185, 141, 66), 2F);
+            graphics.DrawLine(titleRule, 130, 91, 390, 91);
+
+            Rectangle plaque = new(38, 124, 884, 352);
+            using LinearGradientBrush plaqueFill = new(
+                plaque,
+                Color.FromArgb(48, 65, 43),
+                Color.FromArgb(31, 47, 35),
+                LinearGradientMode.Vertical);
+            using Pen plaqueBorder = new(Color.FromArgb(211, 169, 88), 2F);
+            using Pen plaqueInset = new(Color.FromArgb(100, 234, 205, 143), 1F);
+            graphics.FillRectangle(plaqueFill, plaque);
+            graphics.DrawRectangle(plaqueBorder, plaque);
+            graphics.DrawRectangle(plaqueInset, 46, 132, 868, 336);
+
+            using Font captionFont = new("Segoe UI", 10F, FontStyle.Bold);
+            using StringFormat centered = new()
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center
+            };
+            graphics.DrawString("CURRENT MODE", captionFont, goldBrush, new Rectangle(110, 171, 740, 24), centered);
+            graphics.DrawString("CYCLE TIMER", captionFont, goldBrush, new Rectangle(110, 316, 740, 24), centered);
+
+            using Pen divider = new(Color.FromArgb(115, 207, 170, 93), 1F);
+            graphics.DrawLine(divider, 170, 298, 790, 298);
+
+            using Font footerFont = new("Segoe UI", 8F, FontStyle.Bold);
+            using SolidBrush footerBrush = new(Color.FromArgb(174, 206, 190, 139));
+            graphics.DrawString("PIXEL-BASED SCREEN AUTOMATION", footerFont, footerBrush, new Rectangle(0, 442, 960, 18), centered);
+        }
+
+        private static void DrawCastleEmblem(Graphics graphics)
+        {
+            Point[] shieldPoints = [
+                new Point(82, 25), new Point(111, 35), new Point(108, 64),
+                new Point(97, 81), new Point(82, 91), new Point(67, 81),
+                new Point(56, 64), new Point(53, 35)
+            ];
+
+            using SolidBrush shieldFill = new(Color.FromArgb(141, 91, 44));
+            using SolidBrush castleFill = new(Color.FromArgb(246, 221, 159));
+            using Pen shieldOutline = new(Color.FromArgb(236, 193, 102), 2F);
+            graphics.FillPolygon(shieldFill, shieldPoints);
+            graphics.DrawPolygon(shieldOutline, shieldPoints);
+            graphics.FillRectangle(castleFill, 68, 49, 28, 24);
+            graphics.FillRectangle(castleFill, 65, 43, 9, 14);
+            graphics.FillRectangle(castleFill, 78, 37, 9, 14);
+            graphics.FillRectangle(castleFill, 91, 43, 9, 14);
+            graphics.FillRectangle(shieldFill, 80, 60, 6, 13);
+            graphics.FillRectangle(shieldFill, 71, 54, 4, 5);
+            graphics.FillRectangle(shieldFill, 89, 54, 4, 5);
         }
 
         private async void Donatello_Shown(object? sender, EventArgs e)
@@ -921,6 +1021,9 @@ namespace Donatello
         private void SetModeLabel(string mode)
         {
             lblMode.Text = mode;
+            lblMode.ForeColor = mode == "Donation mode"
+                ? Color.FromArgb(255, 211, 115)
+                : Color.FromArgb(248, 241, 220);
             UpdateCountdownLabel();
         }
 
@@ -935,11 +1038,11 @@ namespace Donatello
                     remaining = TimeSpan.Zero;
                 }
 
-                text = $"Time left: {remaining:mm\\:ss}";
+                text = $"Cycle timer: {remaining:mm\\:ss}";
             }
             else
             {
-                text = "Time left: --:--";
+                text = "Cycle timer: --:--";
             }
 
             if (lblCountdown.Text != text)

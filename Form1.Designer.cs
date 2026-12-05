@@ -18,47 +18,73 @@ namespace Donatello
 
         private void InitializeComponent()
         {
+            btnClose = new Button();
             lblMode = new Label();
             lblCountdown = new Label();
             SuspendLayout();
             // 
+            // btnClose
+            // 
+            btnClose.AccessibleName = "Close Donatello";
+            btnClose.BackColor = Color.FromArgb(53, 68, 44);
+            btnClose.FlatAppearance.BorderColor = Color.FromArgb(194, 153, 75);
+            btnClose.FlatAppearance.MouseDownBackColor = Color.FromArgb(105, 47, 37);
+            btnClose.FlatAppearance.MouseOverBackColor = Color.FromArgb(105, 47, 37);
+            btnClose.FlatStyle = FlatStyle.Flat;
+            btnClose.Font = new Font("Segoe UI", 19F, FontStyle.Bold);
+            btnClose.ForeColor = Color.FromArgb(247, 231, 190);
+            btnClose.Location = new Point(900, 18);
+            btnClose.Name = "btnClose";
+            btnClose.Size = new Size(42, 42);
+            btnClose.TabIndex = 2;
+            btnClose.Text = "×";
+            btnClose.UseVisualStyleBackColor = false;
+            btnClose.Click += btnClose_Click;
+            // 
             // lblMode
             // 
-            lblMode.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
-            lblMode.Location = new Point(150, 205);
+            lblMode.BackColor = Color.Transparent;
+            lblMode.Font = new Font("Segoe UI", 30F, FontStyle.Bold);
+            lblMode.ForeColor = Color.FromArgb(248, 241, 220);
+            lblMode.Location = new Point(110, 211);
             lblMode.Name = "lblMode";
-            lblMode.Size = new Size(674, 42);
-            lblMode.TabIndex = 0;
+            lblMode.Size = new Size(740, 65);
+            lblMode.TabIndex = 1;
             lblMode.Text = "Discord scanning";
             lblMode.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // lblCountdown
             // 
-            lblCountdown.Font = new Font("Segoe UI", 12F, FontStyle.Regular);
-            lblCountdown.Location = new Point(150, 252);
+            lblCountdown.BackColor = Color.Transparent;
+            lblCountdown.Font = new Font("Segoe UI", 21F, FontStyle.Bold);
+            lblCountdown.ForeColor = Color.FromArgb(247, 202, 105);
+            lblCountdown.Location = new Point(110, 350);
             lblCountdown.Name = "lblCountdown";
-            lblCountdown.Size = new Size(674, 30);
-            lblCountdown.TabIndex = 1;
-            lblCountdown.Text = "Time left: --:--";
+            lblCountdown.Size = new Size(740, 48);
+            lblCountdown.TabIndex = 0;
+            lblCountdown.Text = "Cycle timer: --:--";
             lblCountdown.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // Donatello
             // 
-            AutoScaleDimensions = new SizeF(7F, 15F);
-            AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.ControlDark;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = Color.FromArgb(24, 38, 28);
+            ClientSize = new Size(958, 523);
+            Controls.Add(btnClose);
+            Controls.Add(lblCountdown);
+            Controls.Add(lblMode);
+            FormBorderStyle = FormBorderStyle.None;
             Location = new Point(0, 516);
+            MaximizeBox = false;
             Name = "Donatello";
             StartPosition = FormStartPosition.Manual;
             Text = "Donatello";
-            Size = new Size(974, 523);
-            Controls.Add(lblCountdown);
-            Controls.Add(lblMode);
             ResumeLayout(false);
         }
 
         #endregion
 
+        private Button btnClose;
         private Label lblMode;
         private Label lblCountdown;
     }
