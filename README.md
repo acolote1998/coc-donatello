@@ -52,5 +52,12 @@ Donatello begins scanning as soon as its window opens; there is no separate star
 ## Screenshots and videos
 <img width="953" height="511" alt="{B8B5259A-BFE9-4C83-A228-C35F5C553599}" src="https://github.com/user-attachments/assets/096a234b-3c5b-4689-a32a-45012c8236a6" />
 Click below to watch a video!
-[![Watch the demo](https://github.com/user-attachments/assets/97308e96-e87b-4946-8d50-861fb13fcf2e)](https://youtu.be/qsW7S7JpZuw)
+<a href="https://youtu.be/qsW7S7JpZuw">
+  <img
+    width="954"
+    height="999"
+    alt="Watch the demo"
+    src="https://github.com/user-attachments/assets/56a293e0-74f4-4bb2-af8a-6b093abda6ba"
+  />
+</a>
 
