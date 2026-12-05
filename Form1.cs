@@ -485,10 +485,7 @@ namespace Donatello
             TapKey(VirtualKeyEscape);
             await Task.Delay(500, cancellationToken);
 
-            if (!await WaitForPixelAsync(
-                    new Point(23, 296),
-                    ClanChatColor,
-                    TimeSpan.FromMinutes(5),
+            if (!await WaitForClanChatAsync(
                     screenCapture,
                     pixel,
                     colorHelper,
@@ -526,6 +523,39 @@ namespace Donatello
             }
 
             return true;
+        }
+
+        private async Task<bool> WaitForClanChatAsync(
+            Graphics screenCapture,
+            Bitmap pixel,
+            ColorHelpers colorHelper,
+            CancellationToken cancellationToken)
+        {
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            TimeSpan timeout = TimeSpan.FromMinutes(5);
+            TimeSpan retryDelay = TimeSpan.FromMilliseconds(200);
+            Point clanChatPixel = new(23, 296);
+            while (stopwatch.Elapsed < timeout)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                UpdateCountdownLabel();
+                Color currentColor = CapturePixel(screenCapture, pixel, clanChatPixel);
+                if (colorHelper.IsWithinTolerance(currentColor, ClanChatColor, 15))
+                {
+                    return true;
+                }
+
+                if (stopwatch.Elapsed + retryDelay + retryDelay > timeout)
+                {
+                    return false;
+                }
+
+                await Task.Delay(retryDelay, cancellationToken);
+                ClickAt(new Point(839, 372));
+                await Task.Delay(retryDelay, cancellationToken);
+            }
+
+            return false;
         }
 
         private async Task<bool> WaitForPixelAsync(
