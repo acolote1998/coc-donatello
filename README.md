@@ -50,3 +50,7 @@ A detected stop or 15-minute timeout ends the cycle and posts 🛑.
 Donatello begins scanning as soon as its window opens; there is no separate start button. Close its window to stop automation. Closing cancels the current operation and releases held input.
 
 ## Screenshots and videos
+<img width="953" height="511" alt="{B8B5259A-BFE9-4C83-A228-C35F5C553599}" src="https://github.com/user-attachments/assets/096a234b-3c5b-4689-a32a-45012c8236a6" />
+Click below to watch a video!
+[![Watch the demo](https://github.com/user-attachments/assets/97308e96-e87b-4946-8d50-861fb13fcf2e)](https://youtu.be/qsW7S7JpZuw)
+
