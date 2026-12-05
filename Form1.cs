@@ -204,9 +204,6 @@ namespace Donatello
             using Pen divider = new(Color.FromArgb(115, 207, 170, 93), 1F);
             graphics.DrawLine(divider, 170, 298, 790, 298);
 
-            using Font footerFont = new("Segoe UI", 8F, FontStyle.Bold);
-            using SolidBrush footerBrush = new(Color.FromArgb(174, 206, 190, 139));
-            graphics.DrawString("PIXEL-BASED SCREEN AUTOMATION", footerFont, footerBrush, new Rectangle(0, 442, 960, 18), centered);
         }
 
         private static void DrawCastleEmblem(Graphics graphics)
