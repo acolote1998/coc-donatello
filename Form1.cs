@@ -910,7 +910,7 @@ namespace Donatello
 
                     if (!IsDonationModalColor(colorHelper, currentModalPixelColor))
                     {
-                        await Task.Delay(100, cancellationToken);
+                        await Task.Delay(500, cancellationToken);
                         currentModalPixelColor = CapturePixel(screenCapture, pixel, activeModalReferencePixel);
 
                         if (!IsDonationModalColor(colorHelper, currentModalPixelColor)
