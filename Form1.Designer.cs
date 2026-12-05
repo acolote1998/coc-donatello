@@ -21,6 +21,7 @@ namespace Donatello
             btnClose = new Button();
             lblMode = new Label();
             lblCountdown = new Label();
+            lblShutdownKeys = new Label();
             SuspendLayout();
             // 
             // btnClose
@@ -64,12 +65,25 @@ namespace Donatello
             lblCountdown.TabIndex = 0;
             lblCountdown.Text = "Cycle timer: --:--";
             lblCountdown.TextAlign = ContentAlignment.MiddleCenter;
-            // 
+            //
+            // lblShutdownKeys
+            //
+            lblShutdownKeys.BackColor = Color.Transparent;
+            lblShutdownKeys.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblShutdownKeys.ForeColor = Color.FromArgb(226, 185, 105);
+            lblShutdownKeys.Location = new Point(22, 488);
+            lblShutdownKeys.Name = "lblShutdownKeys";
+            lblShutdownKeys.Size = new Size(420, 20);
+            lblShutdownKeys.TabIndex = 3;
+            lblShutdownKeys.Text = "Shutdown keys: Hold Ctrl + Shift";
+            lblShutdownKeys.TextAlign = ContentAlignment.MiddleLeft;
+            //
             // Donatello
-            // 
+            //
             AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.FromArgb(24, 38, 28);
             ClientSize = new Size(958, 523);
+            Controls.Add(lblShutdownKeys);
             Controls.Add(btnClose);
             Controls.Add(lblCountdown);
             Controls.Add(lblMode);
@@ -87,5 +101,6 @@ namespace Donatello
         private Button btnClose;
         private Label lblMode;
         private Label lblCountdown;
+        private Label lblShutdownKeys;
     }
 }

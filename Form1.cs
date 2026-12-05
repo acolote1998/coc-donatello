@@ -23,6 +23,8 @@ namespace Donatello
         private const ushort VirtualKeyUp = 0x26;
         private const ushort VirtualKeyEscape = 0x1B;
         private const ushort VirtualKeyEnter = 0x0D;
+        private const int VirtualKeyShift = 0x10;
+        private const int VirtualKeyControl = 0x11;
         private const int ShowWindowRestore = 9;
 
         private static readonly Point DiscordScanPosition = new(1388, 955);
@@ -81,6 +83,9 @@ namespace Donatello
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int virtualKey);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Input
@@ -392,7 +397,6 @@ namespace Donatello
                     return;
                 }
 
-                SetModeLabel("Discord scanning");
                 DiscordSignal signal = DiscordSignal.None;
                 while (DateTime.Now < deadline && signal == DiscordSignal.None)
                 {
@@ -424,29 +428,37 @@ namespace Donatello
             ColorHelpers colorHelper,
             CancellationToken cancellationToken)
         {
-            bool startSignalDetected = false;
             for (int y = DiscordScanPosition.Y; y >= 70; y--)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if ((GetAsyncKeyState(VirtualKeyControl) & 0x8000) != 0
+                    && (GetAsyncKeyState(VirtualKeyShift) & 0x8000) != 0)
+                {
+                    Environment.Exit(0);
+                }
+
                 Point position = new(DiscordScanPosition.X, y);
                 Cursor.Position = position;
                 Color currentColor = CapturePixel(screenCapture, pixel, position);
 
-                if (colorHelper.IsWithinTolerance(currentColor, DiscordStopColor, 15))
-                {
-                    return DiscordSignal.Stop;
-                }
-
                 if (colorHelper.IsWithinTolerance(currentColor, DiscordStartColor, 15))
                 {
-                    startSignalDetected = true;
+                    Cursor.Position = DiscordScanPosition;
+                    return DiscordSignal.Start;
+                }
+
+                if (colorHelper.IsWithinTolerance(currentColor, DiscordStopColor, 15))
+                {
+                    Cursor.Position = DiscordScanPosition;
+                    return DiscordSignal.Stop;
                 }
 
                 UpdateCountdownLabel();
                 await Task.Delay(1, cancellationToken);
             }
 
-            return startSignalDetected ? DiscordSignal.Start : DiscordSignal.None;
+            Cursor.Position = DiscordScanPosition;
+            return DiscordSignal.None;
         }
 
         private async Task<WaitResult> PrepareDonationCycleAsync(
