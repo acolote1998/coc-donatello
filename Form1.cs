@@ -823,24 +823,24 @@ namespace Donatello
                             return DonationPassResult.StopSignalDetected;
                         }
                     }
+                }
 
-                    if (isDonationModalOpen && hasTroopPage)
+                for (int flow = 0; flow < 3 && isDonationModalOpen && hasTroopPage; flow++)
+                {
+                    var result = await DonateSlotsAsync(
+                        troopSlots,
+                        TroopSlotsAfterSpellsOrder,
+                        5,
+                        activeModalReferencePixel,
+                        colorHelper,
+                        screenCapture,
+                        pixel,
+                        cancellationToken);
+                    isDonationModalOpen = result.IsOpen;
+                    activeModalReferencePixel = result.ModalReferencePixel;
+                    if (result.StopSignalDetected)
                     {
-                        var result = await DonateSlotsAsync(
-                            troopSlots,
-                            TroopSlotsAfterSpellsOrder,
-                            5,
-                            activeModalReferencePixel,
-                            colorHelper,
-                            screenCapture,
-                            pixel,
-                            cancellationToken);
-                        isDonationModalOpen = result.IsOpen;
-                        activeModalReferencePixel = result.ModalReferencePixel;
-                        if (result.StopSignalDetected)
-                        {
-                            return DonationPassResult.StopSignalDetected;
-                        }
+                        return DonationPassResult.StopSignalDetected;
                     }
                 }
 
