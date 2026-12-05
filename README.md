@@ -26,14 +26,14 @@ Place the corresponding signal in the visible chat so the emoji appears in the s
 
 The start action posts a text status message.
 
-A detected stop or 15-minute timeout ends the cycle and posts 🛑.
+A detected stop or expiration of the 15-minute cycle deadline ends the cycle and posts 🛑.
 
 ## How it works
 
 1. On launch, Donatello starts scanning Discord for the green start color.
 2. On detection, it posts a start status, opens Clash of Clans, waits for the game screen, then finds and opens clan chat.
-3. It scans for donation requests, detects the donation dialog, and clicks troop and spell slots. The cycle runs for up to 15 minutes, checking for the stop signal in the discord chat between iterations.
-4. On a detected stop or 15-minute timeout, it closes the game, posts 🛑 in Discord, and resumes scanning the discord chat.
+3. It scans for donation requests, detects the donation dialog, and clicks troop and spell slots. The 15-minute cycle deadline starts before game setup; if setup detection waits are still running when it expires, the cycle finalizes when that wait ends. Stop signals are checked between donation iterations.
+4. On a detected stop or 15-minute timeout, it closes the game, posts 🛑 in Discord, waits 5 seconds, and resumes scanning the discord chat.
 
 ## Install and run
 

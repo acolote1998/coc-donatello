@@ -359,6 +359,12 @@ namespace Donatello
 
             if (preparationResult == WaitResult.TimedOut)
             {
+                if (DateTime.Now >= deadline)
+                {
+                    SetModeLabel("Donation mode");
+                    await FinalizeDonationCycleAsync(cancellationToken);
+                }
+
                 return;
             }
 
@@ -1015,6 +1021,7 @@ namespace Donatello
             await Task.Delay(150, cancellationToken);
             SendUnicodeText("🛑");
             TapKey(VirtualKeyEnter);
+            await Task.Delay(5000, cancellationToken);
         }
 
         private static bool IsDonationModalStillOpen(
