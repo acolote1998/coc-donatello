@@ -60,6 +60,13 @@ namespace Donatello
             CycleDeadlineReached
         }
 
+        private enum WaitResult
+        {
+            Success,
+            TimedOut,
+            StopSignalDetected
+        }
+
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
@@ -331,7 +338,20 @@ namespace Donatello
             SetModeLabel("Donation mode");
             UpdateCountdownLabel();
 
-            if (!await PrepareDonationCycleAsync(deadline, screenCapture, pixel, colorHelper, cancellationToken))
+            WaitResult preparationResult = await PrepareDonationCycleAsync(
+                deadline,
+                screenCapture,
+                pixel,
+                colorHelper,
+                cancellationToken);
+            if (preparationResult == WaitResult.StopSignalDetected)
+            {
+                SetModeLabel("Donation mode");
+                await FinalizeDonationCycleAsync(cancellationToken);
+                return;
+            }
+
+            if (preparationResult == WaitResult.TimedOut)
             {
                 return;
             }
@@ -404,6 +424,7 @@ namespace Donatello
             ColorHelpers colorHelper,
             CancellationToken cancellationToken)
         {
+            bool startSignalDetected = false;
             for (int y = DiscordScanPosition.Y; y >= 70; y--)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -411,24 +432,24 @@ namespace Donatello
                 Cursor.Position = position;
                 Color currentColor = CapturePixel(screenCapture, pixel, position);
 
-                if (colorHelper.IsWithinTolerance(currentColor, DiscordStartColor, 15))
-                {
-                    return DiscordSignal.Start;
-                }
-
                 if (colorHelper.IsWithinTolerance(currentColor, DiscordStopColor, 15))
                 {
                     return DiscordSignal.Stop;
+                }
+
+                if (colorHelper.IsWithinTolerance(currentColor, DiscordStartColor, 15))
+                {
+                    startSignalDetected = true;
                 }
 
                 UpdateCountdownLabel();
                 await Task.Delay(1, cancellationToken);
             }
 
-            return DiscordSignal.None;
+            return startSignalDetected ? DiscordSignal.Start : DiscordSignal.None;
         }
 
-        private async Task<bool> PrepareDonationCycleAsync(
+        private async Task<WaitResult> PrepareDonationCycleAsync(
             DateTime deadline,
             Graphics screenCapture,
             Bitmap pixel,
@@ -448,14 +469,20 @@ namespace Donatello
             await Task.Delay(400, cancellationToken);
             TapKey(VirtualKeyEnter);
 
-            if (!await WaitForPixelAsync(
+            WaitResult waitResult = await WaitForPixelAsync(
                     new Point(386, 255),
                     ClashOfClansColor,
                     TimeSpan.FromMinutes(10),
                     screenCapture,
                     pixel,
                     colorHelper,
-                    cancellationToken))
+                    cancellationToken);
+            if (waitResult == WaitResult.StopSignalDetected)
+            {
+                return waitResult;
+            }
+
+            if (waitResult == WaitResult.TimedOut)
             {
                 MessageBox.Show(
                     this,
@@ -464,7 +491,7 @@ namespace Donatello
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 await FocusDiscordAsync(cancellationToken);
-                return false;
+                return WaitResult.TimedOut;
             }
 
             PressKeyDown(VirtualKeyLeftWindows);
@@ -485,11 +512,17 @@ namespace Donatello
             TapKey(VirtualKeyEscape);
             await Task.Delay(500, cancellationToken);
 
-            if (!await WaitForClanChatAsync(
+            waitResult = await WaitForClanChatAsync(
                     screenCapture,
                     pixel,
                     colorHelper,
-                    cancellationToken))
+                    cancellationToken);
+            if (waitResult == WaitResult.StopSignalDetected)
+            {
+                return waitResult;
+            }
+
+            if (waitResult == WaitResult.TimedOut)
             {
                 MessageBox.Show(
                     this,
@@ -498,20 +531,26 @@ namespace Donatello
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 await FocusDiscordAsync(cancellationToken);
-                return false;
+                return WaitResult.TimedOut;
             }
 
             ClickAt(new Point(23, 296));
 
-            if (!await WaitForPixelAsync(
+            waitResult = await WaitForPixelAsync(
                     new Point(28, 56),
                     ClanChatOpenColor,
                     TimeSpan.FromMinutes(5),
                     screenCapture,
                     pixel,
                     colorHelper,
-                    cancellationToken))
+                    cancellationToken);
+            if (waitResult != WaitResult.Success)
             {
+                if (waitResult == WaitResult.StopSignalDetected)
+                {
+                    return waitResult;
+                }
+
                 MessageBox.Show(
                     this,
                     "no se pudo verificar que el chat de clan haya abierto",
@@ -519,13 +558,13 @@ namespace Donatello
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 await FocusDiscordAsync(cancellationToken);
-                return false;
+                return WaitResult.TimedOut;
             }
 
-            return true;
+            return WaitResult.Success;
         }
 
-        private async Task<bool> WaitForClanChatAsync(
+        private async Task<WaitResult> WaitForClanChatAsync(
             Graphics screenCapture,
             Bitmap pixel,
             ColorHelpers colorHelper,
@@ -540,14 +579,31 @@ namespace Donatello
                 cancellationToken.ThrowIfCancellationRequested();
                 UpdateCountdownLabel();
                 Color currentColor = CapturePixel(screenCapture, pixel, clanChatPixel);
+                DiscordSignal signal = await ScanDiscordPassAsync(
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken);
+                if (signal == DiscordSignal.Stop)
+                {
+                    return WaitResult.StopSignalDetected;
+                }
+
                 if (colorHelper.IsWithinTolerance(currentColor, ClanChatColor, 15))
                 {
-                    return true;
+                    return WaitResult.Success;
                 }
 
                 if (stopwatch.Elapsed + retryDelay + retryDelay > timeout)
                 {
-                    return false;
+                    DiscordSignal finalSignal = await ScanDiscordPassAsync(
+                        screenCapture,
+                        pixel,
+                        colorHelper,
+                        cancellationToken);
+                    return finalSignal == DiscordSignal.Stop
+                        ? WaitResult.StopSignalDetected
+                        : WaitResult.TimedOut;
                 }
 
                 await Task.Delay(retryDelay, cancellationToken);
@@ -555,10 +611,17 @@ namespace Donatello
                 await Task.Delay(retryDelay, cancellationToken);
             }
 
-            return false;
+            DiscordSignal timeoutSignal = await ScanDiscordPassAsync(
+                screenCapture,
+                pixel,
+                colorHelper,
+                cancellationToken);
+            return timeoutSignal == DiscordSignal.Stop
+                ? WaitResult.StopSignalDetected
+                : WaitResult.TimedOut;
         }
 
-        private async Task<bool> WaitForPixelAsync(
+        private async Task<WaitResult> WaitForPixelAsync(
             Point position,
             Color targetColor,
             TimeSpan timeout,
@@ -573,15 +636,32 @@ namespace Donatello
                 cancellationToken.ThrowIfCancellationRequested();
                 UpdateCountdownLabel();
                 Color currentColor = CapturePixel(screenCapture, pixel, position);
+                DiscordSignal signal = await ScanDiscordPassAsync(
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken);
+                if (signal == DiscordSignal.Stop)
+                {
+                    return WaitResult.StopSignalDetected;
+                }
+
                 if (colorHelper.IsWithinTolerance(currentColor, targetColor, 15))
                 {
-                    return true;
+                    return WaitResult.Success;
                 }
 
                 await Task.Delay(200, cancellationToken);
             }
 
-            return false;
+            DiscordSignal timeoutSignal = await ScanDiscordPassAsync(
+                screenCapture,
+                pixel,
+                colorHelper,
+                cancellationToken);
+            return timeoutSignal == DiscordSignal.Stop
+                ? WaitResult.StopSignalDetected
+                : WaitResult.TimedOut;
         }
 
         private async Task<DonationPassResult> RunDonationPassAsync(
@@ -696,7 +776,7 @@ namespace Donatello
                 {
                     if (hasTroopPage)
                     {
-                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                        var result = await DonateSlotsAsync(
                             troopSlots,
                             TroopSlotsBeforeSpellsOrder,
                             5,
@@ -705,11 +785,17 @@ namespace Donatello
                             screenCapture,
                             pixel,
                             cancellationToken);
+                        isDonationModalOpen = result.IsOpen;
+                        activeModalReferencePixel = result.ModalReferencePixel;
+                        if (result.StopSignalDetected)
+                        {
+                            return DonationPassResult.StopSignalDetected;
+                        }
                     }
 
                     if (isDonationModalOpen && hasSpellPage)
                     {
-                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                        var result = await DonateSlotsAsync(
                             spellSlots,
                             SpellDonationOrder,
                             2,
@@ -718,11 +804,17 @@ namespace Donatello
                             screenCapture,
                             pixel,
                             cancellationToken);
+                        isDonationModalOpen = result.IsOpen;
+                        activeModalReferencePixel = result.ModalReferencePixel;
+                        if (result.StopSignalDetected)
+                        {
+                            return DonationPassResult.StopSignalDetected;
+                        }
                     }
 
                     if (isDonationModalOpen && hasTroopPage)
                     {
-                        (isDonationModalOpen, activeModalReferencePixel) = await DonateSlotsAsync(
+                        var result = await DonateSlotsAsync(
                             troopSlots,
                             TroopSlotsAfterSpellsOrder,
                             5,
@@ -731,6 +823,12 @@ namespace Donatello
                             screenCapture,
                             pixel,
                             cancellationToken);
+                        isDonationModalOpen = result.IsOpen;
+                        activeModalReferencePixel = result.ModalReferencePixel;
+                        if (result.StopSignalDetected)
+                        {
+                            return DonationPassResult.StopSignalDetected;
+                        }
                     }
                 }
 
@@ -773,7 +871,7 @@ namespace Donatello
             return DonationPassResult.Completed;
         }
 
-        private async Task<(bool IsOpen, Point ModalReferencePixel)> DonateSlotsAsync(
+        private async Task<(bool IsOpen, Point ModalReferencePixel, bool StopSignalDetected)> DonateSlotsAsync(
             Point[] troopSlots,
             int[] slotOrder,
             int attemptsPerSlot,
@@ -810,13 +908,28 @@ namespace Donatello
                                 screenCapture,
                                 pixel))
                         {
-                            return (false, activeModalReferencePixel);
+                            DiscordSignal modalClosedSignal = await ScanDiscordPassAsync(
+                                screenCapture,
+                                pixel,
+                                colorHelper,
+                                cancellationToken);
+                            return (false, activeModalReferencePixel, modalClosedSignal == DiscordSignal.Stop);
                         }
                     }
                 }
+
+                DiscordSignal slotSignal = await ScanDiscordPassAsync(
+                    screenCapture,
+                    pixel,
+                    colorHelper,
+                    cancellationToken);
+                if (slotSignal == DiscordSignal.Stop)
+                {
+                    return (true, activeModalReferencePixel, true);
+                }
             }
 
-            return (true, activeModalReferencePixel);
+            return (true, activeModalReferencePixel, false);
         }
 
         private async Task DragAsync(int pixels, string direction, CancellationToken cancellationToken)
